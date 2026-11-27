@@ -515,10 +515,22 @@ function readReviews(site, ym) {
       rev[REVIEW_COLUMNS[c].key] = rows[i][c];
     }
     rev.reviewedAt = asStamp(rev.reviewedAt);
-    rev.ym = String(rev.ym || '').slice(0, 7);
+    rev.ym = asYm(rev.ym);
     if (String(rev.site) === String(site) && rev.ym === ym) out.push(rev);
   }
   return out;
+}
+
+/**
+ * 年月でも文字でも 'YYYY-MM' にする。
+ *
+ * 「2026-09」と書き込むと、スプレッドシートがこれを日付（2026年9月1日）
+ * として取り込んでしまう。画面では「2026-09」と見えるが中身は日付なので、
+ * 文字のまま比べると一致せず、責任者確認がいつまでも「まだ」になる。
+ */
+function asYm(v) {
+  if (v instanceof Date) return Utilities.formatDate(v, TZ, 'yyyy-MM');
+  return String(v == null ? '' : v).slice(0, 7);
 }
 
 /** 日付でも文字でも 'YYYY-MM-DD' にする */
