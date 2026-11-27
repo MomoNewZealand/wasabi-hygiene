@@ -281,6 +281,101 @@ body.admin .app-head { background: var(--green); }
 .notice-fix { background: var(--warn-l); color: var(--warn); }
 .notice-err { background: var(--danger-l); color: var(--danger); }
 .notice-done { background: var(--green-l); color: var(--green); }
+.notice-todo { background: var(--warn-l); color: var(--warn); }
+
+/* ===== 送信前の確認（未入力の項目があるとき） =====
+   スマホで押しやすいよう、画面の下から出るシートにしている */
+
+.ask-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 70;
+  background: rgba(35, 41, 42, .45);
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  animation: ask-fade .18s ease-out;
+}
+@keyframes ask-fade { from { opacity: 0; } }
+
+.ask-sheet {
+  background: var(--card);
+  width: 100%;
+  max-width: 560px;
+  border-radius: var(--r) var(--r) 0 0;
+  padding: 20px 18px calc(18px + env(safe-area-inset-bottom));
+  max-height: 86vh;
+  overflow-y: auto;
+  animation: ask-up .22s ease-out;
+}
+@media (min-width: 600px) {
+  .ask-overlay { align-items: center; }
+  .ask-sheet { border-radius: var(--r); }
+}
+@keyframes ask-up { from { transform: translateY(14px); } }
+
+.ask-sheet h2 {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 18px;
+  color: var(--warn);
+}
+.ask-lead { font-size: 14px; color: var(--ink-2); margin-top: 6px; }
+
+.ask-list { list-style: none; margin: 14px 0 0; padding: 0; display: grid; gap: 8px; }
+.ask-list li {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  background: var(--bg);
+  border-radius: var(--r-s);
+  padding: 12px 13px;
+  font-size: 15px;
+  font-weight: 700;
+}
+.ask-list li span { flex: 1; min-width: 0; }
+.ask-no {
+  font-size: 12px;
+  color: var(--ink-3);
+  margin-right: 6px;
+  font-weight: 700;
+}
+
+/* 庫内温度は重要管理につながるので、ひと目で分かるようにする */
+.ask-list li.is-temp {
+  background: var(--danger-l);
+  color: var(--danger);
+  border-left: 4px solid var(--danger);
+}
+.ask-list li.is-temp .ask-no { color: var(--danger); }
+.ask-list li.is-temp em {
+  font-style: normal;
+  font-size: 12px;
+  font-weight: 700;
+  flex: none;
+}
+
+.ask-btns { display: grid; gap: 10px; margin-top: 18px; }
+.ask-back {
+  background: var(--green);
+  border: 0;
+  color: #fff;
+  border-radius: var(--r);
+  padding: 16px;
+  font-size: 17px;
+  font-weight: 700;
+}
+.ask-back:active { background: var(--green-d); }
+.ask-go {
+  background: none;
+  border: 1px solid var(--line);
+  color: var(--ink-2);
+  border-radius: var(--r);
+  padding: 13px;
+  font-size: 15px;
+}
+.ask-go:active { background: var(--bg); }
 
 /* 衛生管理計画へのリンク（スタッフ用ホームの下） */
 .plan-link {

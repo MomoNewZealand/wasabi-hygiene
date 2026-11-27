@@ -139,6 +139,20 @@ function recordFor(timing) {
   return list[list.length - 1];
 }
 
+/**
+ * 作業前（営業前）は記録したのに、作業後（営業後）がまだの日か。
+ *
+ * 10〜11月の記録を見ると、工場だけで16日このかたちだった。
+ * 逆（後だけで前が無い）は1日もない。いちばん多い記録漏れなので、
+ * ホームに出して気づけるようにする。
+ * 送信待ちで端末にたまっているぶんも「済み」として数える。
+ */
+function afterStillMissing() {
+  const beforeDone = !!recordFor('before') || pendingFor('before') > 0;
+  const afterDone = !!recordFor('after') || pendingFor('after') > 0;
+  return beforeDone && !afterDone;
+}
+
 /** 送信待ちのうち、いま見ている拠点・日付のもの */
 function pendingFor(timing) {
   return outboxRead().filter(function (p) {
@@ -265,6 +279,19 @@ function renderHome() {
     (S.date !== todayYmd() ? '<span class="date-note">今日ではありません</span>' : '') +
     '</div>' +
     (S.loading ? '<div class="loading"><span class="spinner"></span>読み込み中…</div>' : '') +
+    (!S.loading && afterStillMissing()
+      ? '<div class="notice notice-todo">' +
+        icon('alert') +
+        '<div><b>' +
+        (S.date === todayYmd() ? '今日' : esc(dateLabel(S.date))) +
+        'の' +
+        esc(timingLabel('after', site)) +
+        'の記録がまだです</b>' +
+        '<p>' +
+        esc(timingLabel('before', site)) +
+        'は記録済みです。終わったら忘れずにお願いします。</p></div>' +
+        '<button type="button" id="go-after">記録する</button></div>'
+      : '') +
     '<div class="time-list">' +
     cards +
     '</div>' +
@@ -307,6 +334,13 @@ function renderHome() {
     });
   }
 
+  const after = document.getElementById('go-after');
+  if (after) {
+    after.addEventListener('click', function () {
+      openForm('after', null);
+    });
+  }
+
   const f = document.getElementById('flush');
   if (f) {
     f.addEventListener('click', async function () {
@@ -343,6 +377,7 @@ function openForm(timing, editing) {
 }
 
 function closeForm() {
+  closeAsk();
   S.screen = 'home';
   S.timing = null;
   S.editing = null;
@@ -715,15 +750,8 @@ function submit() {
   const site = S.site;
   const items = itemsFor(site, S.timing);
 
-  /* 入れ忘れがないか確かめる */
-  const missing = items.filter(function (it) {
-    return !isFilled(it, S.values[it.id]);
-  });
-  if (missing.length) {
-    focusCard(missing[0].id);
-    toast('「' + missing[0].name + '」がまだ入っていません', { type: 'error' });
-    return;
-  }
+  /* ここから下の2つは、これまでどおり止める。
+     どちらも手引書で必須とされていて、GAS 側でも受け取りを断っている */
 
   const noNote = items.filter(function (it) {
     return ngNeeded(it, S.values[it.id]) && !String(S.ngNotes[it.id] || '').trim();
@@ -739,6 +767,99 @@ function submit() {
     return;
   }
 
+  /* 入れ忘れは止めない。いちど確かめてから、本人に決めてもらう。
+     以前は1つでも空なら送信できなかったが、それだと
+     「温度が測れないから記録ごとあきらめる」が起きて、
+     作業後の記録がまるごと抜ける日が続いていた。
+     空のまま送るほうが、何も残らないよりはよい */
+  const missing = items.filter(function (it) {
+    return !isFilled(it, S.values[it.id]);
+  });
+  if (missing.length) {
+    askMissing(items, missing);
+    return;
+  }
+
+  sendRecord(items, []);
+}
+
+/**
+ * 未入力の項目を並べて、「戻って入力する」か「このまま送信する」かを聞く。
+ * スマホで押しやすいよう、画面の下から出るシートにしてある。
+ */
+function askMissing(items, missing) {
+  closeAsk();
+
+  const overlay = document.createElement('div');
+  overlay.className = 'ask-overlay';
+  overlay.id = 'ask-overlay';
+
+  overlay.innerHTML =
+    '<div class="ask-sheet" role="dialog" aria-modal="true" aria-labelledby="ask-title">' +
+    '<h2 id="ask-title">' +
+    icon('alert') +
+    '未入力の項目があります</h2>' +
+    '<p class="ask-lead">このまま送信すると、下の項目は空欄のまま記録に残ります。</p>' +
+    '<ul class="ask-list">' +
+    missing
+      .map(function (it) {
+        /* 庫内温度は重要管理につながる項目なので、ひと目で分かるようにする */
+        const isTemp = it.type === 'temp';
+        return (
+          '<li class="' +
+          (isTemp ? 'is-temp' : '') +
+          '">' +
+          (isTemp ? icon('thermo') : icon('x')) +
+          '<span>' +
+          (it.no ? '<b class="ask-no">' + esc(it.no) + '</b>' : '') +
+          esc(it.name) +
+          '</span>' +
+          (isTemp ? '<em>必ず測ってください</em>' : '') +
+          '</li>'
+        );
+      })
+      .join('') +
+    '</ul>' +
+    '<div class="ask-btns">' +
+    '<button type="button" class="ask-back" id="ask-back">戻って入力する</button>' +
+    '<button type="button" class="ask-go" id="ask-go">このまま送信する</button>' +
+    '</div>' +
+    '</div>';
+
+  document.body.appendChild(overlay);
+
+  const back = function () {
+    closeAsk();
+    focusCard(missing[0].id);
+  };
+
+  document.getElementById('ask-back').addEventListener('click', back);
+  overlay.addEventListener('click', function (e) {
+    if (e.target === overlay) back(); // シートの外をさわったら、戻るのと同じ扱い
+  });
+  document.getElementById('ask-go').addEventListener('click', function () {
+    closeAsk();
+    sendRecord(items, missing);
+  });
+
+  /* パソコンから使うとき用。Esc でも戻れるようにしておく */
+  overlay._onKey = function (e) {
+    if (e.key === 'Escape') back();
+  };
+  document.addEventListener('keydown', overlay._onKey);
+}
+
+function closeAsk() {
+  const el = document.getElementById('ask-overlay');
+  if (!el) return;
+  if (el._onKey) document.removeEventListener('keydown', el._onKey);
+  el.remove();
+}
+
+/** 記録を組み立てて送る。skipped は空のまま送ることにした項目 */
+function sendRecord(items, skipped) {
+  const site = S.site;
+
   /* 「否」の対応を、ひとつの文にまとめる。月次表の特記事項に出る */
   const ngNote = items
     .filter(function (it) {
@@ -747,6 +868,24 @@ function submit() {
     .map(function (it) {
       const head = (it.no ? it.no + ' ' : '') + it.short;
       return head + '：' + String(S.ngNotes[it.id] || '').trim();
+    })
+    .join(' ／ ');
+
+  /* 空のまま送った項目は、特記事項に残しておく。
+     月次表を見たときに「書き忘れ」なのか「分かったうえで空けた」のかが
+     区別でき、保健所にも説明できる */
+  const skipNote = skipped.length
+    ? '未入力：' +
+      skipped
+        .map(function (it) {
+          return it.short;
+        })
+        .join('、')
+    : '';
+
+  const note = [String(S.note || '').trim(), skipNote]
+    .filter(function (t) {
+      return t;
     })
     .join(' ／ ');
 
@@ -771,7 +910,7 @@ function submit() {
     targetId: S.editing ? S.editing.id : '',
     values: values,
     ngNote: ngNote,
-    note: String(S.note || '').trim(),
+    note: note,
   };
 
   lsSet('wasabi-hygiene:staff', payload.staff);
