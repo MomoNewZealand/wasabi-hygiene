@@ -657,6 +657,19 @@ body.admin .app-head { background: var(--green); }
 }
 .review-row input { flex: 1; min-width: 200px; }
 
+/* 記録が抜けている日の事情などを書く欄。印刷した紙にも載る */
+.review-memo {
+  width: 100%;
+  margin-top: 10px;
+  border: 1px solid var(--line);
+  border-radius: var(--r-s);
+  padding: 10px;
+  background: var(--card);
+  font-size: 14px;
+  line-height: 1.6;
+  resize: vertical;
+}
+
 .sheet-title {
   display: flex;
   align-items: baseline;
@@ -717,6 +730,19 @@ body.admin .app-head { background: var(--green); }
   color: var(--ink-2);
   margin-top: 8px;
   padding: 0 2px;
+}
+
+/* 責任者のメモ。記録が抜けている日の事情などが入る */
+.sheet-memo {
+  font-size: 13px;
+  color: var(--ink);
+  margin-top: 4px;
+  padding: 8px 10px;
+  background: var(--bg);
+  border-left: 3px solid var(--line);
+  border-radius: 0 var(--r-s) var(--r-s) 0;
+  white-space: pre-wrap;
+  line-height: 1.6;
 }
 
 /* 衛生管理計画の表。文章が長いので左ぞろえ */
@@ -822,6 +848,15 @@ body.admin .app-head { background: var(--green); }
   .sheet-h-where { display: inline; font-size: 14px; }
 
   .sheet-foot { font-size: 10px; color: #000; margin-top: 3mm; }
+  .sheet-memo {
+    font-size: 9px;
+    color: #000;
+    background: #f4f4f4 !important;
+    border-left: 2px solid #666;
+    margin-top: 1.5mm;
+    padding: 1.5mm 2mm;
+    break-inside: avoid;
+  }
 
   .grid { font-size: 9px; }
   .grid th, .grid td { border: 1px solid #444; padding: 1px 3px; }

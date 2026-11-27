@@ -301,13 +301,17 @@ function reviewPanel() {
         }).join('') +
         '</select>'
       : '<input type="text" id="reviewer" placeholder="責任者の名前">') +
-    '<input type="text" id="review-memo" placeholder="気づいたこと・改善したこと（任意）">' +
     '<button type="button" class="btn" id="review-go"' +
     (A.sending ? ' disabled' : '') +
     '>' +
     (A.sending ? '記録中…' : '確認した') +
     '</button>' +
     '</div>' +
+    /* 記録が抜けている日の事情などを書く欄。
+       印刷した紙にもそのまま載るので、何行か書けるようにしてある */
+    '<textarea id="review-memo" class="review-memo" rows="3" ' +
+    'placeholder="気づいたこと・改善したこと（任意）&#10;' +
+    'ここに書いた内容は、印刷した紙の下にも載ります"></textarea>' +
     '</div>'
   );
 }
@@ -452,8 +456,10 @@ function reviewFoot(rev) {
       esc(rev.reviewer) +
       '</b>　確認日：' +
       esc(String(rev.reviewedAt).slice(0, 10)) +
-      (rev.memo ? '　' + esc(rev.memo) : '') +
-      '</p>'
+      '</p>' +
+      /* メモは行を分ける。記録が抜けている日の事情を書くことがあり、
+         日付が並ぶと長くなるため */
+      (rev.memo ? '<p class="sheet-memo">' + esc(rev.memo) + '</p>' : '')
     );
   }
   // まだのときは、手で書ける空欄にしておく
